@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Energy Life — формы</title>
+<!-- Мини-приложение Telegram бота Energy Life. Статическая страница без секретов: списки приходят в адресе после «#»,
+     ответ уходит в бот через Telegram.WebApp.sendData. Адрес страницы — в настройке бота miniapp_url (HTTPS). -->
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{color-scheme:light dark;--bg:var(--tg-theme-bg-color,#f3f4f6);--card:var(--tg-theme-secondary-bg-color,#fff);--ink:var(--tg-theme-text-color,#101418);
+--mute:var(--tg-theme-hint-color,#5b6670);--line:rgba(127,127,127,.28);--blue:var(--tg-theme-button-color,#1f6feb);--btxt:var(--tg-theme-button-text-color,#fff)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.top{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.top b{font-size:17px}.top small{display:block;color:var(--mute);font-size:13px}
+.back{border:0;background:none;font-size:22px;width:44px;height:44px;border-radius:12px;cursor:pointer}
+.scr{padding:12px 14px 24px;max-width:560px;margin:0 auto}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.big{min-height:84px;border:1px solid var(--line);border-radius:16px;background:var(--card);text-align:left;padding:12px 14px;cursor:pointer;font-weight:700}
+.big small{display:block;font-weight:500;color:var(--mute);font-size:13px;margin-top:4px}
+.lbl{font-size:13px;color:var(--mute);margin:14px 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:8px 14px;border-radius:22px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:15px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.field{width:100%;min-height:48px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card);font-size:16px}
+.amount{font-size:24px;font-weight:800}
+.obj{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;min-height:48px;background:var(--card)}
+.obj button{border:0;background:none;color:var(--blue);cursor:pointer;min-height:44px;font-weight:700}
+.main{width:100%;min-height:52px;margin-top:18px;border:0;border-radius:14px;background:var(--blue);color:var(--btxt);font-weight:800;font-size:17px;cursor:pointer}
+.hint{font-size:13px;color:var(--mute);margin-top:6px}
+.err{font-size:14px;color:#c62828;margin-top:6px;min-height:1em}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.row small{display:block;color:var(--mute);font-size:13px}
+.row input{text-align:right}
+</style>
+</head>
+<body>
+<div class="top"><button class="back" id="back" aria-label="Назад" hidden>←</button><div><b id="ttl">Energy Life</b><small id="sub">формы бота</small></div></div>
+<main class="scr" id="scr"></main>
+<script>
+(function(){
+'use strict';
+var TG = window.Telegram && window.Telegram.WebApp;
+var H = (location.hash || '').slice(1), FORM = H.split(':')[0], D = {};
+try { var b = (H.split(':')[1] || '').replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '=';
+      D = JSON.parse(decodeURIComponent(escape(atob(b)))) || {}; } catch (e) { D = {}; }
+var OBJ = D.o || [], ART = D.a || [], RCP = D.r || [], WORKS = D.w || [];
+var BASE = [['Поставка материалов', 'поставка'], ['АПБ бригаде', 'АПБ'], ['Аванс бригаде', 'аванс бригаде'], ['Договор / субподряд', 'договор'], ['Прочее', 'прочее']];
+var WHEN = [['Блокирует — сегодня', 0], ['Срочно — 3 дня', 3], ['Обычно — неделя', 7]];
+var scr = document.getElementById('scr'), back = document.getElementById('back'), st = {}, cur = 'menu';
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function fmt(n){return Math.round(n).toLocaleString('ru-RU').replace(/,/g,' ');}
+function num(s){var t=String(s).toLowerCase().replace(/\s/g,'').replace(',','.');var m=t.match(/^(\d+(?:\.\d+)?)(млн|тыс|к)?$/);if(!m)return NaN;
+  return parseFloat(m[1])*(m[2]==='млн'?1e6:(m[2]==='тыс'||m[2]==='к')?1e3:1);}
+function head(t,s){document.getElementById('ttl').textContent=t;document.getElementById('sub').textContent=s;back.hidden=cur==='menu';}
+back.onclick=function(){go('menu');};
+function objRow(){if(!OBJ.length)return '<div class="err">Объектов нет — откройте форму из бота заново.</div>';
+  return '<div class="lbl">Объект</div><div class="obj"><span><b>'+esc(OBJ[st.obj])+'</b></span>'+(OBJ.length>1?'<button id="chObj" type="button">Сменить</button>':'')+'</div>';}
+function bindObj(){var b=document.getElementById('chObj');if(b)b.onclick=function(){st.obj=(st.obj+1)%OBJ.length;render();};}
+function chips(id,list,sel){return '<div class="chips" id="'+id+'">'+list.map(function(t,i){return '<button type="button" class="chip" data-i="'+i+'" aria-pressed="'+(i===sel)+'">'+esc(t)+'</button>';}).join('')+'</div>';}
+function bindChips(id,key){document.getElementById(id).onclick=function(e){var b=e.target.closest('.chip');if(b){st[key]=+b.dataset.i;render();}};}
+function send(kind,data){var p=JSON.stringify(Object.assign({v:1,kind:kind},data));
+  if(new TextEncoder().encode(p).length>4096){alert('Слишком много строк — отправьте частями.');return;}
+  if(TG&&TG.sendData){TG.sendData(p);return;}
+  scr.innerHTML='<p>Откройте форму кнопкой «📱 Формы» в боте Energy Life — отсюда данные в бот не уходят.</p><pre>'+esc(p)+'</pre>';}
+var V={
+  menu:function(){head('Energy Life','формы бота');
+    scr.innerHTML='<div class="grid"><button type="button" class="big" data-k="adv">💵 Расход по чеку<small>сумма, статья, объект</small></button>'+
+      '<button type="button" class="big" data-k="money">💸 Запрос денег<small>на согласование</small></button>'+
+      '<button type="button" class="big" data-k="vol">📏 Объёмы<small>строки сметы объекта</small></button></div>'+
+      '<p class="hint">Фото чека пришлите в чат с подписью «расход 250000 кабель». Бот покажет итог — запись после «Сохранить».</p>';
+    scr.querySelector('.grid').onclick=function(e){var x=e.target.closest('.big');if(x)go(x.dataset.k);};},
+  adv:function(){head('💵 Расход по чеку','из подотчёта');if(st.art===undefined)st.art=-1;
+    scr.innerHTML=objRow()+'<div class="lbl">Сумма, сум</div><input class="field amount" id="a_sum" inputmode="decimal" placeholder="250 000" value="'+esc(st.sum||'')+'">'+
+      '<div class="err" id="a_err"></div><div class="lbl">На что</div>'+chips('a_art',ART,st.art)+
+      '<div class="lbl">Где куплено (необязательно)</div><input class="field" id="a_note" placeholder="Магазин" value="'+esc(st.note||'')+'">'+
+      '<button class="main" id="ok" type="button">Дальше — итог в боте</button>';
+    bindObj();bindChips('a_art','art');var s=document.getElementById('a_sum'),er=document.getElementById('a_err');
+    s.oninput=function(){st.sum=s.value;er.textContent=s.value&&isNaN(num(s.value))?'Нужно число: 250000, 250 тыс, 1,2 млн':'';};
+    document.getElementById('a_note').oninput=function(e){st.note=e.target.value;};
+    document.getElementById('ok').onclick=function(){var v=num(st.sum||'');if(!(v>0)){er.textContent='Введите сумму';return;}
+      send('adv',{obj:OBJ[st.obj],sum:v,art:st.art>=0?ART[st.art]:'',note:st.note||''});};},
+  money:function(){head('💸 Запрос денег','согласование по сумме');if(st.base===undefined)st.base=0;if(st.when===undefined)st.when=2;
+    var v=num(st.sum||''),who=!(v>0)?'':v<=5e6?'До 5 млн — руководитель проекта объекта (нет — ПТО/технадзор).':v<=30e6?'Выше 5 млн — учредитель.':'Выше 30 млн — оба учредителя.';
+    scr.innerHTML=objRow()+'<div class="lbl">Основание</div>'+chips('m_base',BASE.map(function(b){return b[0];}),st.base)+
+      '<div class="lbl">Кому</div><input class="field" id="m_to" list="rcp" placeholder="Получатель" value="'+esc(st.to||'')+'"><datalist id="rcp">'+RCP.map(function(r){return '<option value="'+esc(r)+'">';}).join('')+'</datalist>'+
+      '<div class="lbl">Сумма</div><input class="field amount" id="m_sum" inputmode="decimal" placeholder="4,5 млн" value="'+esc(st.sum||'')+'"><div class="hint">'+esc(who)+'</div>'+
+      '<div class="lbl">Когда нужно</div>'+chips('m_when',WHEN.map(function(w){return w[0];}),st.when)+'<div class="err" id="m_err"></div>'+
+      '<button class="main" id="ok" type="button">Дальше — итог в боте</button>';
+    bindObj();bindChips('m_base','base');bindChips('m_when','when');
+    document.getElementById('m_to').oninput=function(e){st.to=e.target.value;};
+    var s=document.getElementById('m_sum');s.onchange=function(){st.sum=s.value;render();};s.oninput=function(){st.sum=s.value;};
+    document.getElementById('ok').onclick=function(){var x=num(st.sum||''),er=document.getElementById('m_err');
+      if(!st.to){er.textContent='Кому платим? Выберите из прошлых или напишите.';return;}
+      if(!(x>0)){er.textContent='Нужно число: 4500000 или 4,5 млн';return;}
+      send('money',{obj:OBJ[st.obj],base:BASE[st.base][1],to:st.to,sum:x,days:WHEN[st.when][1]});};},
+  vol:function(){head('📏 Объёмы за сегодня',D.wo?D.wo:'смета объекта');st.q=st.q||{};st.f=st.f||'';
+    if(!WORKS.length){scr.innerHTML='<p>Строк сметы для этого объекта нет. Подайте объёмы кнопкой «📏 Объёмы» в боте.</p>';return;}
+    var rows=WORKS.map(function(w,i){return [w,i];}).filter(function(p){return p[0][0].toLowerCase().indexOf(st.f.toLowerCase())>=0;});
+    scr.innerHTML='<input class="field" id="v_f" placeholder="Поиск: кабель, розетка…" value="'+esc(st.f)+'"><div id="v_rows">'+rows.map(function(p){var w=p[0],i=p[1];
+      return '<div class="row"><span><b>'+esc(w[0])+'</b><small>осталось '+fmt(w[2])+' '+esc(w[1])+'</small></span><input class="field" inputmode="decimal" data-i="'+i+'" value="'+esc(st.q[i]||'')+'"></div>';}).join('')+
+      '</div><div class="err" id="v_err"></div><button class="main" id="ok" type="button">Дальше — итог в боте</button>';
+    var f=document.getElementById('v_f');f.oninput=function(){st.f=f.value;render();f.focus();};
+    document.getElementById('v_rows').oninput=function(e){var i=e.target.dataset.i,v=num(e.target.value);st.q[i]=e.target.value;
+      document.getElementById('v_err').textContent=e.target.value&&isNaN(v)?'Объём — число':v>WORKS[i][2]?WORKS[i][0]+': больше остатка по смете':'';};
+    document.getElementById('ok').onclick=function(){var items=Object.keys(st.q).filter(function(i){return num(st.q[i])>0;}).map(function(i){return [WORKS[i][0],num(st.q[i])];});
+      if(!items.length){document.getElementById('v_err').textContent='Введите объём хотя бы по одной работе';return;}
+      send('vol',{obj:D.wo||OBJ[st.obj],items:items});};}
+};
+function render(){V[cur]();}
+function go(k){cur=k;st={obj:Math.max(0,Math.min(D.d||0,OBJ.length-1))};render();}
+if(TG){TG.ready();TG.expand();}
+go(V[FORM]?FORM:'menu');
+})();
+</script>
+</body>
+</html>
